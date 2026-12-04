@@ -28,9 +28,10 @@ jobs:
           test -n "$KEYSTORE_BASE64"
           mkdir -p "$HOME/.android"
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$HOME/.android/debug.keystore"
+          echo "MIND150_KEYSTORE_PATH=$HOME/.android/debug.keystore" >> "$GITHUB_ENV"
           chmod 600 "$HOME/.android/debug.keystore"
           keytool -exportcert -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -file /tmp/mind-cert.der
-          echo '99f47fb4c06c2f62f6372f0cee666bce5995030d3dfb8cc7639aec546fe77e4a  /tmp/mind-cert.der' | sha256sum -c -
+          echo 'fa4e7117f06436b552e4b6fd101c703d9d7b7771bf149b0294c3722c816a8f98  /tmp/mind-cert.der' | sha256sum -c -
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
@@ -38,11 +39,19 @@ jobs:
         run: gradle --no-daemon :app:assembleDebug --stacktrace
       - name: Verify APK signature
         run: |
+          set -euo pipefail
           signer=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
           test -n "$signer"
           apk=app/build/outputs/apk/debug/app-debug.apk
           "$signer" verify --verbose --print-certs "$apk" | tee /tmp/mind-signature.txt
-          grep -Fx 'Signer #1 certificate SHA-256 digest: 99f47fb4c06c2f62f6372f0cee666bce5995030d3dfb8cc7639aec546fe77e4a' /tmp/mind-signature.txt
+          grep -Fx 'Signer #1 certificate SHA-256 digest: fa4e7117f06436b552e4b6fd101c703d9d7b7771bf149b0294c3722c816a8f98' /tmp/mind-signature.txt
+      - name: Rebuild and verify independent APK
+        run: |
+          set -euo pipefail
+          gradle --no-daemon :app:clean :app:assembleDebug --stacktrace
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
+          "$signer" verify --verbose --print-certs app/build/outputs/apk/debug/app-debug.apk | tee /tmp/mind-signature-second.txt
+          grep -Fx 'Signer #1 certificate SHA-256 digest: fa4e7117f06436b552e4b6fd101c703d9d7b7771bf149b0294c3722c816a8f98' /tmp/mind-signature-second.txt
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
