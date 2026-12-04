@@ -2,7 +2,7 @@ plugins { id 'com.android.application' }
 android {
  namespace 'kr.mindpractice.mind150'
  compileSdk 35
- defaultConfig { applicationId 'kr.mindpractice.mind150'; minSdk 23; targetSdk 35; versionCode 119; versionName '1.0.119' }
+ defaultConfig { applicationId 'kr.mindpractice.mind150'; minSdk 23; targetSdk 35; versionCode 121; versionName '1.0.121' }
  signingConfigs {
   fixed {
    storeFile file(System.getenv('MIND150_KEYSTORE_PATH') ?: new File(System.getProperty('user.home'), '.android/debug.keystore').absolutePath)
