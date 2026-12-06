@@ -26,7 +26,21 @@ public class MainActivity extends Activity {
  }catch(Exception e){try{result.put("networkError",e.getClass().getSimpleName());}catch(Exception ignored){}}finally{if(c!=null)c.disconnect();}return result.toString();
  }
  },"MindCloud");
- web.loadUrl("https://"+HOST+"/assets/index.html"); }
+ web.addJavascriptInterface(new Object(){@JavascriptInterface public void check(){runOnUiThread(()->checkUpdate(true));}},"MindUpdate");
+ web.loadUrl("https://"+HOST+"/assets/index.html"); checkUpdate(false); }
+ private boolean updateChecking=false;
+ private void checkUpdate(boolean manual){
+ if(updateChecking)return; updateChecking=true;
+ new Thread(()->{java.net.HttpURLConnection c=null; try{
+ c=(java.net.HttpURLConnection)new java.net.URL("https://api.github.com/repos/creep1020/Mind150Android/releases/latest").openConnection();c.setConnectTimeout(10000);c.setReadTimeout(10000);c.setRequestProperty("Accept","application/vnd.github+json");
+ if(c.getResponseCode()!=200)throw new java.io.IOException("Release unavailable");
+ java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();try(java.io.InputStream in=c.getInputStream()){byte[] b=new byte[4096];int n;while((n=in.read(b))!=-1){out.write(b,0,n);if(out.size()>1000000)throw new java.io.IOException("Response too large");}}
+ org.json.JSONObject j=new org.json.JSONObject(out.toString("UTF-8"));String tag=j.getString("tag_name");if(!tag.matches("v[0-9]+"))throw new java.io.IOException("Invalid version");int latest=Integer.parseInt(tag.substring(1));int current=getPackageManager().getPackageInfo(getPackageName(),0).versionCode;
+ String url="";org.json.JSONArray assets=j.getJSONArray("assets");for(int k=0;k<assets.length();k++){org.json.JSONObject a=assets.getJSONObject(k);if(a.getString("name").equals("mind150.apk"))url=a.getString("browser_download_url");}
+ final String link=url; if(latest>current&&!link.equals("https://github.com/creep1020/Mind150Android/releases/download/"+tag+"/mind150.apk"))throw new java.io.IOException("APK unavailable");
+ runOnUiThread(()->{if(isFinishing()||isDestroyed())return;if(latest>current)new android.app.AlertDialog.Builder(this).setTitle("새로운 업데이트가 있어요!").setMessage("현재 v"+current+" → 최신 v"+latest+"\n기존 학습 기록은 유지됩니다. 다운로드 후 설치를 승인해 주세요.").setPositiveButton("지금 업데이트",(d,w)->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(link)));}catch(Exception e){android.widget.Toast.makeText(this,"브라우저를 열 수 없어요.",1).show();}}).setNegativeButton("나중에 하기",null).show();else if(manual)android.widget.Toast.makeText(this,"최신 버전입니다.",0).show();});
+ }catch(Exception e){if(manual)runOnUiThread(()->android.widget.Toast.makeText(this,"업데이트 확인 실패 · 인터넷 또는 배포 상태를 확인하세요.",1).show());}finally{if(c!=null)c.disconnect();runOnUiThread(()->updateChecking=false);}}).start();
+ }
  @Override public void onRequestPermissionsResult(int r,String[] p,int[] g){super.onRequestPermissionsResult(r,p,g);if(r==15){if(g.length>0&&g[0]==PackageManager.PERMISSION_GRANTED)startRecording();else recordStatus("마이크 권한이 필요해요.","idle");return;}if(r==12&&pending!=null){if(g.length>0&&g[0]==PackageManager.PERMISSION_GRANTED)pending.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});else pending.deny();pending=null;}}
  @Override protected void onDestroy(){stopRecording(false);releasePlayer();if(recording!=null)recording.delete();if(tts!=null){tts.stop();tts.shutdown();}super.onDestroy();}
  private void recordStatus(String message,String state){web.evaluateJavascript("nativeRecordStatus("+org.json.JSONObject.quote(message)+","+org.json.JSONObject.quote(state)+")",null);}
